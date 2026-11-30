@@ -17,3 +17,8 @@ class RunState(StrEnum):
 class Verdict(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
+
+
+class CardStation(StrEnum):
+    PHOTOGRAPHY = "photography"
+    INCOMING_QC = "incoming_qc"

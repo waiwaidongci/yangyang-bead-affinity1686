@@ -8,6 +8,7 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.preprocessing import RobustScaler
 
 from src.domain.numeric import matrix, number
+from src.domain.split import HOLDOUT_STEP, SPLIT_SEED, training_mask
 
 
 SIGNALS = ("chroma", "red_green_ratio", "blue_green_ratio")
@@ -18,9 +19,10 @@ def evaluate(rows, params):
     signals = matrix(rows, SIGNALS)
     # Reserve a deterministic random holdout so color-card order cannot select an entire color.
     ordered = np.array(sorted(range(len(rows)), key=lambda i: rows[i]["id"]))
-    shuffled = np.random.default_rng(75).permutation(ordered)
-    heldout = shuffled[::5]
-    training = np.delete(shuffled, np.s_[::5])
+    shuffled = np.random.default_rng(SPLIT_SEED).permutation(ordered)
+    heldout = shuffled[::HOLDOUT_STEP]
+    # The same deterministic split feeds physical color-card allocation.
+    training = shuffled[training_mask([row["id"] for row in rows])[shuffled]]
     # Affinity propagation builds dense pairwise messages. Bound the fit
     # sample while retaining assignments for all measured inventory beads.
     reference = training[:REFERENCE_LIMIT]

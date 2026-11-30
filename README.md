@@ -48,6 +48,17 @@ curl --fail http://127.0.0.1:18286/api/auth/login \
 按 `exemplar_id` 返回分组数量和复核数，可把 `group_totals` 中的键传给 `group` 取得组内分页。
 响应包含原始观测批次 SHA-256，便于下游追踪。
 
+## 摄影与来料验收色卡领用
+
+获批分群（`exemplar_id`）可向摄影岗（`photography`）和来料验收岗（`incoming_qc`）各发一套实物色卡。两岗各领一套、互不共用：每套从每个获批色群取**训练实珠**一颗，合格口径沿用原留样误差线 `swatch_distance <= reserve_new_card_at`（留存 holdout 珠不纳入）。
+
+1. 分析员对获批运行 `POST /api/runs/{id}/card-claims`，体 `{"station":"photography"|"incoming_qc"}`，可带 `Idempotency-Key`。并发领用按确认先后（`confirmation_seq`）分配；先发一岗后，余珠仍按同色群给另一岗配齐。同岗重试或同 key 重发回读原单，健康在岗珠不会被重新占用。
+2. 来料发现坏珠时 `POST /api/runs/{id}/card-damage`，体含 `bead_id` 与说明。报损入账后仅对该单的未覆盖色群重配，健康线保持不动；某色群余珠配不齐时该线置 `short`、单据置 `stopped` 停发。
+3. `GET /api/runs/{id}/card-kits` 按单回读两套色卡：逐线的代表珠与覆盖误差，以及整卡的 `mean/p90/max_swatch_distance`、缺线数和 `within_tolerance`，并附原始误差线与批次 SHA-256。
+
+库内约束保证一颗实珠至多进入一套色卡（`card_lines_one_bead` 部分唯一索引），且只能引用合格、未报损的训练珠（可延迟约束触发器）。同一运行同岗至多一张领用单。
+
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。
